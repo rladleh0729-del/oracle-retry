@@ -1,0 +1,40 @@
+name: oracle-try
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: oracle-try
+  cancel-in-progress: false
+permissions:
+  actions: write
+  issues: write
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q oci
+      - id: t
+        run: python oracle_try.py
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          OCI_AD: ${{ secrets.OCI_AD }}
+          OCI_SUBNET: ${{ secrets.OCI_SUBNET }}
+          OCI_IMAGE: ${{ secrets.OCI_IMAGE }}
+          SSH_PUBKEY: ${{ secrets.SSH_PUBKEY }}
+          TRY_MINUTES: "50"
+      - name: 성공하면 알림 남기고 자동 실행 끄기
+        if: steps.t.outputs.made == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create -R "$GITHUB_REPOSITORY" --title "Oracle 서버 만들어짐" --body "공인 IP: ${{ steps.t.outputs.ip }}"
+          gh workflow disable oracle-try -R "$GITHUB_REPOSITORY"
