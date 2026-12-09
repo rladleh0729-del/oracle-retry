@@ -1,7 +1,7 @@
 name: oracle-try
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "17 */3 * * *"
   workflow_dispatch:
 concurrency:
   group: oracle-try
@@ -12,7 +12,7 @@ permissions:
 jobs:
   try:
     runs-on: ubuntu-latest
-    timeout-minutes: 58
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,7 +30,8 @@ jobs:
           OCI_SUBNET: ${{ secrets.OCI_SUBNET }}
           OCI_IMAGE: ${{ secrets.OCI_IMAGE }}
           SSH_PUBKEY: ${{ secrets.SSH_PUBKEY }}
-          TRY_MINUTES: "50"
+          TRY_MINUTES: "330"
+          GAP_SEC: "90"
       - name: 성공하면 알림 남기고 자동 실행 끄기
         if: steps.t.outputs.made == '1'
         env:
@@ -38,3 +39,8 @@ jobs:
         run: |
           gh issue create -R "$GITHUB_REPOSITORY" --title "Oracle 서버 만들어짐" --body "공인 IP: ${{ steps.t.outputs.ip }}"
           gh workflow disable oracle-try -R "$GITHUB_REPOSITORY"
+      - name: 아직 자리 없으면 다음 실행 바로 켜기
+        if: success() && steps.t.outputs.made != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run oracle-try -R "$GITHUB_REPOSITORY" --ref main
